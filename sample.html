@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Daily App</title>
+
+<link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+
+<style>
+body{margin:0;font-family:system-ui;background:#0f172a;color:white}
+
+/* top bar */
+.topbar{
+  height:55px;
+  background:#57a102;
+  display:flex;
+  align-items:center;
+  padding:0 15px;
+  font-size:22px;
+  cursor:pointer;
+}
+
+/* sidebar */
+.sidebar{
+  position:fixed;
+  top:0;
+  left:-260px;
+  width:260px;
+  height:100%;
+  background:#1e293b;
+  padding-top:60px;
+  transition:.3s;
+  z-index:1000;
+}
+
+.sidebar.open{left:0}
+
+.sidebar div{
+  padding:15px 20px;
+  cursor:pointer;
+}
+
+.sidebar div:hover{background:#334155}
+
+/* overlay */
+.overlay{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,.4);
+  display:none;
+}
+
+.overlay.show{display:block}
+
+/* main */
+.container{padding:15px}
+.panel{
+  position:fixed;
+  right:-100%;
+  top:0;
+  width:100%;
+  max-width:420px;
+  height:100%;
+  background:#57a102;
+  padding:20px;
+  transition:.3s;
+  overflow:auto;
+}
+
+.panel.open{right:0}
+</style>
+</head>
+
+<body>
+
+<div class="topbar" onclick="toggleMenu()">☰</div>
+
+<div class="sidebar" id="menu">
+  <div onclick="openPanel('diary')">Diary</div>
+  <div onclick="openPanel('tasks')">Tasks</div>
+  <div onclick="openPanel('timer')">Timer</div>
+  <div onclick="openPanel('expenses')">Expenses</div>
+</div>
+
+<div class="overlay" id="overlay" onclick="closeAll()"></div>
+
+<div class="container">
+  <div id="calendar"></div>
+</div>
+
+<!-- panels -->
+<div class="panel" id="diary">Diary panel</div>
+<div class="panel" id="tasks">Tasks panel</div>
+<div class="panel" id="timer">Timer panel</div>
+<div class="panel" id="expenses">Expenses panel</div>
+
+<script>
+function toggleMenu(){
+  menu.classList.toggle("open");
+  overlay.classList.toggle("show");
+}
+
+function closeAll(){
+  menu.classList.remove("open");
+  overlay.classList.remove("show");
+  document.querySelectorAll(".panel").forEach(p=>p.classList.remove("open"));
+}
+
+function openPanel(id){
+  closeAll();
+  document.getElementById(id).classList.add("open");
+  overlay.classList.add("show");
+}
+
+/* calendar only */
+document.addEventListener("DOMContentLoaded",()=>{
+  new FullCalendar.Calendar(document.getElementById("calendar"),{
+    initialView:"dayGridMonth",
+    height:"auto"
+  }).render();
+});
+</script>
+
+</body>
+</html>

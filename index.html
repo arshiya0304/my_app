@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Daily Companion</title>
+
+<link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+
+<style>
+body{margin:0;font-family:system-ui;background:#0f172a;color:white}
+.container{max-width:900px;margin:auto;padding:20px}
+.fc{background:white;border-radius:16px;padding:10px}
+.panel{background:#57a102;color:black;padding:20px;border-radius:18px;margin-top:20px}
+textarea,input{width:100%;padding:12px;border-radius:12px;border:none;margin-top:8px}
+button{padding:8px 12px;border:none;border-radius:10px;background:#1e293b;color:white;margin-top:6px;cursor:pointer}
+.todo-item{background:white;border-radius:10px;padding:8px;margin-top:8px;display:flex;justify-content:space-between;align-items:center}
+.row{display:flex;gap:8px}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<div id="calendar"></div>
+
+<div class="panel">
+<h2 id="dayTitle">Select a date</h2>
+
+<h3>Diary</h3>
+<textarea id="diaryInput"></textarea>
+
+<h3>Tasks</h3>
+<div class="row">
+<input id="taskInput" placeholder="Task">
+<button onclick="addTask()">Add</button>
+</div>
+<div id="taskList"></div>
+
+<h3>Timer</h3>
+<div class="row">
+<input id="timerMin" placeholder="Minutes">
+<button onclick="addTimer()">Start</button>
+</div>
+<div id="timerList"></div>
+
+<h3>Expenses</h3>
+<div class="row">
+<input id="amount" placeholder="Amount">
+<button onclick="addMoney()">Add</button>
+<button onclick="spendMoney()">Spend</button>
+</div>
+<strong id="dailyTotal">Total ₹0</strong>
+
+</div>
+</div>
+
+<script>
+let appData=JSON.parse(localStorage.getItem("dailyData")||"{}");
+let selectedDate=null;
+let calendar;
+
+function save(){localStorage.setItem("dailyData",JSON.stringify(appData));}
+function ensure(d){if(!appData[d])appData[d]={diary:"",todos:[],timers:[],money:0};}
+
+/* EVENTS FOR CALENDAR */
+function loadEvents(){
+const events=[];
+for(const d in appData){
+const day=appData[d];
+if(day.diary)events.push({title:"📝 Diary",start:d,color:"#10b981"});
+day.todos.forEach(t=>events.push({title:t.text,start:d,color:t.done?"#9ca3af":"#3b82f6"}));
+day.timers.forEach(t=>events.push({title:t.done?"⏰ Done":"⏰ Timer",start:d,color:"#f59e0b"}));
+if(day.money!==0)events.push({title:"💰 ₹"+day.money,start:d,color:"#ef4444"});
+}
+return events;
+}
+
+function refreshCalendar(){calendar.removeAllEvents();calendar.addEventSource(loadEvents());}
+
+/* OPEN DAY */
+function openDay(d){
+selectedDate=d;
+ensure(d);
+document.getElementById("dayTitle").innerText=d;
+
+const day=appData[d];
+document.getElementById("diaryInput").value=day.diary;
+
+renderTasks();
+renderTimers();
+document.getElementById("dailyTotal").innerText="Total ₹"+day.money;
+}
+
+/* DIARY */
+document.getElementById("diaryInput").addEventListener("input",()=>{
+if(!selectedDate)return;
+ensure(selectedDate);
+appData[selectedDate].diary=document.getElementById("diaryInput").value;
+save();refreshCalendar();
+});
+
+/* TASKS */
+function addTask(){
+if(!selectedDate)return alert("Pick a date");
+const text=document.getElementById("taskInput").value.trim();
+if(!text)return;
+appData[selectedDate].todos.push({text,done:false});
+document.getElementById("taskInput").value="";
+save();renderTasks();refreshCalendar();
+}
+
+function renderTasks(){
+const list=document.getElementById("taskList");list.innerHTML="";
+appData[selectedDate].todos.forEach((t,i)=>{
+const div=document.createElement("div");div.className="todo-item";
+const check=document.createElement("input");check.type="checkbox";check.checked=t.done;
+check.onchange=()=>{t.done=!t.done;save();renderTasks();refreshCalendar();};
+const text=document.createElement("span");text.textContent=t.text;if(t.done)text.style.textDecoration="line-through";
+const del=document.createElement("button");del.textContent="X";del.onclick=()=>{appData[selectedDate].todos.splice(i,1);save();renderTasks();refreshCalendar();};
+div.append(check,text,del);list.appendChild(div);
+});
+}
+
+/* TIMER */
+function addTimer(){
+if(!selectedDate)return;
+const m=parseInt(document.getElementById("timerMin").value);if(!m)return;
+const end=Date.now()+m*60000;
+appData[selectedDate].timers.push({end,done:false});
+save();renderTimers();refreshCalendar();
+}
+
+function renderTimers(){
+const list=document.getElementById("timerList");list.innerHTML="";
+appData[selectedDate].timers.forEach((t,i)=>{
+const row=document.createElement("div");row.className="todo-item";
+const txt=document.createElement("span");
+const stop=document.createElement("button");stop.textContent="Stop";
+
+const inter=setInterval(()=>{
+const diff=t.end-Date.now();
+if(diff<=0){clearInterval(inter);t.done=true;txt.textContent="⏰ Done";save();refreshCalendar();return;}
+const m=Math.floor(diff/60000),s=Math.floor((diff%60000)/1000);
+txt.textContent=m+"m "+s+"s";
+},1000);
+
+stop.onclick=()=>{clearInterval(inter);t.done=true;save();renderTimers();refreshCalendar();};
+
+row.append(txt,stop);list.appendChild(row);
+});
+}
+
+/* EXPENSE */
+function addMoney(){
+if(!selectedDate)return;
+const a=Number(document.getElementById("amount").value);if(!a)return;
+appData[selectedDate].money+=a;
+save();openDay(selectedDate);refreshCalendar();
+}
+function spendMoney(){
+if(!selectedDate)return;
+const a=Number(document.getElementById("amount").value);if(!a)return;
+appData[selectedDate].money-=a;
+save();openDay(selectedDate);refreshCalendar();
+}
+
+/* CALENDAR */
+document.addEventListener("DOMContentLoaded",()=>{
+calendar=new FullCalendar.Calendar(document.getElementById("calendar"),{
+initialView:"dayGridMonth",
+height:"auto",
+headerToolbar:{left:"prev,next today",center:"title",right:""},
+dateClick:(info)=>openDay(info.dateStr),
+events:loadEvents()
+});
+calendar.render();
+});
+</script>
+</body>
+</html>
